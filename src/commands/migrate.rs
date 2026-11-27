@@ -19,12 +19,7 @@ pub(crate) use runner::MigrateRunner;
 use runner::versions;
 
 /// Run pending migrations
-pub async fn run(
-    config_path: &str,
-    pretend: bool,
-    force: bool,
-    step: Option<u32>,
-) -> Result<(), String> {
+pub fn run(config_path: &str, pretend: bool, force: bool, step: Option<u32>) -> Result<(), String> {
     let config = TideConfig::load(config_path)?;
 
     config.guard_production(force, "run migrations")?;
@@ -82,19 +77,26 @@ pub async fn handle_subcommand(
             pretend,
             force,
             step,
-        } => run(config_path, pretend, force, step).await,
+        } => run(config_path, pretend, force, step),
         MigrateCommands::Generate {
             name,
             create,
             table,
             fields,
-        } => generate_migration(config_path, &name, create, table, fields, verbose).await,
+        } => generate_migration(
+            config_path,
+            &name,
+            create,
+            table,
+            fields.as_deref(),
+            verbose,
+        ),
         MigrateCommands::Up {
             step,
             migration,
             pretend,
             force,
-        } => migrate_up(config_path, step, migration, pretend, force, verbose).await,
+        } => migrate_up(config_path, step, migration, pretend, force, verbose),
         MigrateCommands::Down {
             step,
             migration,
@@ -135,12 +137,12 @@ pub async fn handle_subcommand(
 }
 
 /// Generate a new migration file
-async fn generate_migration(
+fn generate_migration(
     config_path: &str,
     name: &str,
     create: Option<String>,
     table: Option<String>,
-    fields: Option<String>,
+    fields: Option<&str>,
     verbose: bool,
 ) -> Result<(), String> {
     // A broken `tideorm.toml` must not be swallowed: the generated DDL is driver
@@ -162,7 +164,7 @@ async fn generate_migration(
 }
 
 /// Run migration up
-async fn migrate_up(
+fn migrate_up(
     config_path: &str,
     step: Option<u32>,
     migration: Option<String>,
@@ -179,7 +181,7 @@ async fn migrate_up(
     }
 
     let Some(migration_name) = migration else {
-        return run(config_path, pretend, force, step).await;
+        return run(config_path, pretend, force, step);
     };
     print_info(&format!("Running specific migration: {}", migration_name));
 
@@ -349,7 +351,7 @@ async fn migrate_fresh(
 
     if seed {
         print_info("Running seeders...");
-        crate::commands::db::seed(config_path, seeder, true, verbose).await?;
+        crate::commands::db::seed(config_path, seeder.as_deref(), true, verbose)?;
     }
 
     print_success("Database refreshed successfully");
@@ -428,7 +430,7 @@ async fn migrate_refresh(
     if seed {
         runtime_db::clear_seed_ledger(&config).await?;
         print_info("Running seeders...");
-        crate::commands::db::seed(config_path, None, true, verbose).await?;
+        crate::commands::db::seed(config_path, None, true, verbose)?;
     }
 
     print_success("Database refreshed successfully");

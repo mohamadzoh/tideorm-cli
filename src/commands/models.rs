@@ -6,7 +6,7 @@ use colored::Colorize;
 use std::path::Path;
 
 /// List all models in the project
-pub async fn list(config_path: &str, verbose: bool) -> Result<(), String> {
+pub fn list(config_path: &str, verbose: bool) -> Result<(), String> {
     // Listing works without a project config, but a `tideorm.toml` that exists and cannot
     // be parsed is reported rather than being replaced by the default `src/models`.
     let config = TideConfig::load_or_default(config_path)?;
@@ -165,7 +165,7 @@ fn model_info(model: &syn::ItemStruct) -> Option<ModelInfo> {
         .collect();
 
     Some(ModelInfo {
-        name: struct_name.to_string(),
+        name: struct_name,
         table,
         fields,
         relations,

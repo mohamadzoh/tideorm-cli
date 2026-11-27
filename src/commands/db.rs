@@ -60,10 +60,10 @@ fn pick_seed(seeds: &[&str], name: &str) -> Result<String, String> {
 /// Handle database subcommands
 pub async fn handle(config_path: &str, cmd: DbCommands, verbose: bool) -> Result<(), String> {
     match cmd {
-        DbCommands::Seed { seeder, force } => seed(config_path, seeder, force, verbose).await,
+        DbCommands::Seed { seeder, force } => seed(config_path, seeder.as_deref(), force, verbose),
         DbCommands::Fresh { force } => fresh(config_path, force, verbose).await,
         DbCommands::Status => status(config_path, verbose).await,
-        DbCommands::Check => check(config_path, verbose).await,
+        DbCommands::Check => check(config_path, verbose),
         DbCommands::Create { name } => create_database(config_path, name, verbose).await,
         DbCommands::Drop { name, force } => drop_database(config_path, name, force, verbose).await,
         DbCommands::Wipe { drop_types, force } => {
@@ -79,9 +79,9 @@ pub async fn handle(config_path: &str, cmd: DbCommands, verbose: bool) -> Result
 /// Without `seeder`, every seeder that has not run yet runs; with it, that one
 /// seeder runs again. The project's runner binary does the work, against the
 /// database this CLI resolved.
-pub async fn seed(
+pub fn seed(
     config_path: &str,
-    seeder: Option<String>,
+    seeder: Option<&str>,
     force: bool,
     verbose: bool,
 ) -> Result<(), String> {
@@ -90,10 +90,7 @@ pub async fn seed(
     config.guard_production(force, "run seeders")?;
 
     let runner = Runner::build(config_path, Role::Seed)?;
-    let seed = seeder
-        .as_deref()
-        .map(|name| runner.resolve_seed(name))
-        .transpose()?;
+    let seed = seeder.map(|name| runner.resolve_seed(name)).transpose()?;
 
     let mut command = runner.command();
     command.env("DATABASE_URL", config.database.try_connection_url()?);
@@ -203,7 +200,7 @@ async fn status(config_path: &str, verbose: bool) -> Result<(), String> {
                 config
                     .database
                     .port
-                    .map_or("default".to_string(), |p| p.to_string())
+                    .map_or_else(|| "default".to_string(), |p| p.to_string())
             );
             println!(
                 "  Database:   {}",
@@ -232,7 +229,7 @@ async fn status(config_path: &str, verbose: bool) -> Result<(), String> {
 /// Create the migrations ledger through the project's migration runner,
 /// whose `Migrator` creates it when it reads the migrations' status. The
 /// seed ledger is created when seeders first run.
-async fn check(config_path: &str, verbose: bool) -> Result<(), String> {
+fn check(config_path: &str, verbose: bool) -> Result<(), String> {
     let config = TideConfig::load(config_path)?;
 
     if verbose {

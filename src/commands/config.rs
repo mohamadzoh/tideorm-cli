@@ -6,7 +6,7 @@ use colored::Colorize;
 use tideorm::internal::mask_url_credentials;
 
 /// Show TideORM configuration
-pub async fn show(config_path: &str, verbose: bool) -> Result<(), String> {
+pub fn show(config_path: &str, verbose: bool) -> Result<(), String> {
     if verbose {
         print_info(&format!("Reading configuration from: {}", config_path));
     }

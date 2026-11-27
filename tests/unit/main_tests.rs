@@ -5,12 +5,9 @@ fn model_flags(args: &[&str]) -> (Option<bool>, Option<bool>, Option<bool>) {
     let cli = Cli::try_parse_from(args).expect("make model should parse");
 
     match cli.command {
-        Commands::Make(MakeCommands::Model {
-            timestamps,
-            soft_deletes,
-            tokenize,
-            ..
-        }) => (timestamps, soft_deletes, tokenize),
+        Commands::Make(MakeCommands::Model(args)) => {
+            (args.timestamps, args.soft_deletes, args.tokenize)
+        }
         _ => panic!("expected a `make model` command"),
     }
 }
@@ -55,8 +52,8 @@ fn make_model_preserves_an_explicit_default_output_directory() {
         .expect("make model should parse");
 
     match cli.command {
-        Commands::Make(MakeCommands::Model { output, .. }) => {
-            assert_eq!(output.as_deref(), Some("src/models"));
+        Commands::Make(MakeCommands::Model(args)) => {
+            assert_eq!(args.output.as_deref(), Some("src/models"));
         }
         _ => panic!("expected a `make model` command"),
     }

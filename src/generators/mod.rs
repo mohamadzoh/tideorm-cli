@@ -8,6 +8,14 @@ pub mod seeder;
 
 use std::path::Path;
 
+/// The `--output` directory a generator was given, `None` for none or a blank one, which
+/// keeps the configured directory.
+fn custom_dir(dir: Option<&str>) -> Option<String> {
+    dir.map(str::trim)
+        .filter(|dir| !dir.is_empty())
+        .map(ToOwned::to_owned)
+}
+
 /// A generated file, checked and rendered but not written yet, so a command making several
 /// files can check them all before it writes any.
 pub struct Generated<'a> {

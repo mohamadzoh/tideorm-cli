@@ -46,7 +46,7 @@ pub(super) enum DatabaseInit {
 }
 
 impl DatabaseInit {
-    fn driver(&self) -> &'static str {
+    pub(super) fn driver(&self) -> &'static str {
         match self {
             Self::Sqlite { .. } => "sqlite",
             Self::Postgres { .. } => "postgres",

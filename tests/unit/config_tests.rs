@@ -395,6 +395,27 @@ fn unresolved_database_url_placeholders_cover_both_supported_forms() {
     assert!(unresolved_placeholders("sqlite://database.db").is_empty());
 }
 
+/// Each placeholder is replaced once, in place: a short name is no prefix of a
+/// longer one, and a value holding placeholder text is taken as it is.
+#[test]
+fn placeholders_expand_in_one_pass() {
+    let env_values = HashMap::from([
+        ("TIDEORM_TEST_DB".to_string(), "host".to_string()),
+        ("TIDEORM_TEST_DB_NAME".to_string(), "app".to_string()),
+        (
+            "TIDEORM_TEST_PASS".to_string(),
+            "pa$TIDEORM_TEST_DB".to_string(),
+        ),
+    ]);
+    assert_eq!(
+        expand_env_vars_with_sources(
+            "$TIDEORM_TEST_DB/$TIDEORM_TEST_DB_NAME ${TIDEORM_TEST_PASS} $TIDEORM_TEST_UNSET",
+            &env_values,
+        ),
+        "host/app pa$TIDEORM_TEST_DB $TIDEORM_TEST_UNSET"
+    );
+}
+
 #[test]
 fn sqlite_paths_survive_a_round_trip_through_their_url() {
     // The driver decodes `%20` and cuts at `?`, so both must be escaped.

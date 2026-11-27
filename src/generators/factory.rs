@@ -29,10 +29,7 @@ impl<'a> FactoryGenerator<'a> {
     /// This only moves the generated file: the model import is still derived from
     /// `[paths] models`, so relocating a factory does not break it.
     pub fn output_dir(mut self, dir: Option<&str>) -> Self {
-        self.output_dir = dir
-            .map(str::trim)
-            .filter(|dir| !dir.is_empty())
-            .map(ToOwned::to_owned);
+        self.output_dir = super::custom_dir(dir);
         self
     }
 

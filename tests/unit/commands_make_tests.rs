@@ -1,10 +1,23 @@
 use super::{
-    make_factory, make_migration, make_model, make_seeder, output_override,
+    ModelArgs, make_factory, make_migration, make_model, make_seeder, output_override,
     prepare_model_migration_fields, resolve_table_name,
 };
 use std::fs;
 use std::path::Path;
 use tempfile::TempDir;
+
+/// `tideorm make model`'s arguments, parsed from `args` as the command line gives them.
+fn model_args(args: &[&str]) -> ModelArgs {
+    #[derive(clap::Parser)]
+    struct MakeModel {
+        #[command(flatten)]
+        args: ModelArgs,
+    }
+    <MakeModel as clap::Parser>::parse_from(
+        std::iter::once("make-model").chain(args.iter().copied()),
+    )
+    .args
+}
 
 #[test]
 fn listed_modifiers_reach_the_migration_fields() {
@@ -30,7 +43,7 @@ fn test_resolve_table_name_honours_explicit_override() {
 #[test]
 fn test_prepare_model_migration_fields_uses_configured_primary_key_type() {
     let fields = prepare_model_migration_fields(
-        Some("title:string".to_string()),
+        Some("title:string"),
         Some("author:belongs_to:User"),
         None,
         None,
@@ -47,7 +60,7 @@ fn test_prepare_model_migration_fields_uses_configured_primary_key_type() {
 #[test]
 fn test_prepare_model_migration_fields_adds_translations_column() {
     let fields = prepare_model_migration_fields(
-        Some("title:string".to_string()),
+        Some("title:string"),
         None,
         Some("title"),
         None,
@@ -75,8 +88,8 @@ fn output_override_preserves_every_explicit_directory() {
     );
 }
 
-#[tokio::test]
-async fn make_migration_writes_to_the_output_directory() {
+#[test]
+fn make_migration_writes_to_the_output_directory() {
     let output = temp_output();
 
     make_migration(
@@ -88,15 +101,14 @@ async fn make_migration_writes_to_the_output_directory() {
         Some(output.path()),
         false,
     )
-    .await
     .expect("migration should be generated");
 
     assert!(output.contains_file_matching("_create_users_table.rs"));
     assert!(Path::new(&format!("{}/mod.rs", output.path())).exists());
 }
 
-#[tokio::test]
-async fn make_seeder_writes_to_the_output_directory() {
+#[test]
+fn make_seeder_writes_to_the_output_directory() {
     let output = temp_output();
 
     make_seeder(
@@ -107,7 +119,6 @@ async fn make_seeder_writes_to_the_output_directory() {
         Some(output.path()),
         false,
     )
-    .await
     .expect("seeder should be generated");
 
     let content = fs::read_to_string(format!("{}/user_seeder.rs", output.path()))
@@ -121,8 +132,8 @@ async fn make_seeder_writes_to_the_output_directory() {
     );
 }
 
-#[tokio::test]
-async fn make_factory_writes_to_the_output_directory() {
+#[test]
+fn make_factory_writes_to_the_output_directory() {
     let output = temp_output();
 
     make_factory(
@@ -132,7 +143,6 @@ async fn make_factory_writes_to_the_output_directory() {
         Some(output.path()),
         false,
     )
-    .await
     .expect("factory should be generated");
 
     let content = fs::read_to_string(format!("{}/user_factory.rs", output.path()))
@@ -144,33 +154,24 @@ async fn make_factory_writes_to_the_output_directory() {
     );
 }
 
-#[tokio::test]
-async fn make_model_output_also_moves_the_companion_seeder_import() {
+#[test]
+fn make_model_output_also_moves_the_companion_seeder_import() {
     let project = TestProject::new();
     let model_output = project.path("src/domain/models");
 
     make_model(
         project.config_path(),
-        "User",
-        None,
-        Some("name:string".to_string()),
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        Some(false),
-        Some(false),
-        Some(false),
-        Some(model_output.as_str()),
-        false,
-        true,
-        false,
+        model_args(&[
+            "User",
+            "--fields=name:string",
+            "--soft-deletes=false",
+            "--timestamps=false",
+            "--tokenize=false",
+            &format!("--output={model_output}"),
+            "--seeder",
+        ]),
         false,
     )
-    .await
     .expect("model and seeder should be generated");
 
     assert!(Path::new(&format!("{}/user.rs", model_output)).exists());
@@ -184,32 +185,22 @@ async fn make_model_output_also_moves_the_companion_seeder_import() {
 
 /// A companion file that fails its checks leaves no model behind: every file is
 /// checked before any is written.
-#[tokio::test]
-async fn make_model_writes_nothing_when_a_companion_file_is_refused() {
+#[test]
+fn make_model_writes_nothing_when_a_companion_file_is_refused() {
     let project = TestProject::new();
 
     let error = make_model(
         project.config_path(),
-        "User",
-        None,
-        Some("active:bool:unique,price:DECIMAL(10, 2)".to_string()),
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        Some(false),
-        Some(false),
-        Some(false),
-        None,
-        true,
-        true,
-        true,
+        model_args(&[
+            "User",
+            "--fields=active:bool:unique,price:DECIMAL(10, 2)",
+            "--soft-deletes=false",
+            "--timestamps=false",
+            "--tokenize=false",
+            "--all",
+        ]),
         false,
     )
-    .await
     .unwrap_err();
 
     assert!(error.contains("boolean field 'active'"), "{error}");

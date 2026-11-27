@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0
+
+- Builds on TideORM `0.19.0`, and the projects `tideorm init` scaffolds require it.
+- A connection URL variable (`DATABASE_URL`) set in the process environment to something other
+  than the env file holds is reported on stderr by every command, since the process value wins. A
+  command that runs another (`db fresh` runs the migrations) reports it once.
+- A bare `$VAR` placeholder in `tideorm.toml` no longer rewrites the start of a longer one
+  (`$DB` turned `$DB_NAME` into `<value>_NAME`), and a variable whose value holds `$OTHER` is
+  taken as it is instead of being expanded again.
+
 ## 0.13.2
 
 - Builds on TideORM `0.18.2`, and the projects `tideorm init` scaffolds require it: on SQLite

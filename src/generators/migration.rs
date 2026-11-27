@@ -46,10 +46,7 @@ impl<'a> MigrationGenerator<'a> {
     ///
     /// `None` keeps the configured `[paths] migrations` directory.
     pub fn output_dir(mut self, dir: Option<&str>) -> Self {
-        self.output_dir = dir
-            .map(str::trim)
-            .filter(|dir| !dir.is_empty())
-            .map(ToOwned::to_owned);
+        self.output_dir = super::custom_dir(dir);
         self
     }
 
@@ -66,7 +63,7 @@ impl<'a> MigrationGenerator<'a> {
         name: &str,
         create_table: Option<String>,
         alter_table: Option<String>,
-        fields: Option<String>,
+        fields: Option<&str>,
         include_timestamps: bool,
         include_soft_deletes: bool,
     ) -> Result<String, String> {
@@ -87,7 +84,7 @@ impl<'a> MigrationGenerator<'a> {
         name: &str,
         create_table: Option<String>,
         alter_table: Option<String>,
-        fields: Option<String>,
+        fields: Option<&str>,
         include_timestamps: bool,
         include_soft_deletes: bool,
     ) -> Result<Generated<'_>, String> {
@@ -124,7 +121,7 @@ impl<'a> MigrationGenerator<'a> {
         ensure_no_conflicting_migration(directory, &version, &migration_name)?;
 
         // Parse fields
-        let parsed_fields = Self::parse_fields(fields.as_deref(), &self.config.database.driver)?;
+        let parsed_fields = Self::parse_fields(fields, &self.config.database.driver)?;
 
         // Generate content
         let content = if let Some(table) = create_table {
@@ -446,7 +443,7 @@ fn schema_call(method: &str, table: &str, lines: &[String]) -> String {
     let builder = if lines.is_empty() { "_t" } else { "t" };
     let body: String = lines
         .iter()
-        .map(|line| format!("                {line}\n"))
+        .flat_map(|line| ["                ", line, "\n"])
         .collect();
     format!(
         "        schema\n            .{method}({table:?}, |{builder}| {{\n{body}            }})\n            .await?;"

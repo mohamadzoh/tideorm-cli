@@ -10,51 +10,9 @@ use crate::utils::{RelationDefinition, RelationType, split_definitions};
 use crate::utils::{print_info, print_success};
 
 /// Handle make subcommands
-pub async fn handle(config_path: &str, cmd: MakeCommands, verbose: bool) -> Result<(), String> {
+pub fn handle(config_path: &str, cmd: MakeCommands, verbose: bool) -> Result<(), String> {
     match cmd {
-        MakeCommands::Model {
-            name,
-            table,
-            fields,
-            relations,
-            translatable,
-            attachments_single,
-            attachments_multi,
-            indexed,
-            unique,
-            nullable,
-            soft_deletes,
-            timestamps,
-            tokenize,
-            output,
-            migration,
-            seeder,
-            factory,
-            all,
-        } => {
-            make_model(
-                config_path,
-                &name,
-                table,
-                fields,
-                relations,
-                translatable,
-                attachments_single,
-                attachments_multi,
-                indexed,
-                unique,
-                nullable,
-                soft_deletes,
-                timestamps,
-                tokenize,
-                output.as_deref(),
-                migration || all,
-                seeder || all,
-                factory || all,
-                verbose,
-            )
-            .await
-        }
+        MakeCommands::Model(args) => make_model(config_path, args, verbose),
 
         MakeCommands::Migration {
             name,
@@ -62,57 +20,58 @@ pub async fn handle(config_path: &str, cmd: MakeCommands, verbose: bool) -> Resu
             table,
             fields,
             output,
-        } => {
-            make_migration(
-                config_path,
-                &name,
-                create,
-                table,
-                fields,
-                output.as_deref(),
-                verbose,
-            )
-            .await
-        }
+        } => make_migration(
+            config_path,
+            &name,
+            create,
+            table,
+            fields.as_deref(),
+            output.as_deref(),
+            verbose,
+        ),
 
         MakeCommands::Seeder {
             name,
             model,
             count,
             output,
-        } => make_seeder(config_path, &name, model, count, output.as_deref(), verbose).await,
+        } => make_seeder(config_path, &name, model, count, output.as_deref(), verbose),
 
         MakeCommands::Factory {
             name,
             model,
             output,
-        } => make_factory(config_path, &name, model, output.as_deref(), verbose).await,
+        } => make_factory(config_path, &name, model, output.as_deref(), verbose),
     }
 }
 
 /// Generate a new model
-#[allow(clippy::too_many_arguments)]
-async fn make_model(
-    config_path: &str,
-    name: &str,
-    table: Option<String>,
-    fields: Option<String>,
-    relations: Option<String>,
-    translatable: Option<String>,
-    attachments_single: Option<String>,
-    attachments_multi: Option<String>,
-    indexed: Option<String>,
-    unique: Option<String>,
-    nullable: Option<String>,
-    soft_deletes: Option<bool>,
-    timestamps: Option<bool>,
-    tokenize: Option<bool>,
-    output: Option<&str>,
-    create_migration: bool,
-    create_seeder: bool,
-    create_factory: bool,
-    verbose: bool,
-) -> Result<(), String> {
+fn make_model(config_path: &str, args: ModelArgs, verbose: bool) -> Result<(), String> {
+    let ModelArgs {
+        name,
+        table,
+        fields,
+        relations,
+        translatable,
+        attachments_single,
+        attachments_multi,
+        indexed,
+        unique,
+        nullable,
+        soft_deletes,
+        timestamps,
+        tokenize,
+        output,
+        migration,
+        seeder,
+        factory,
+        all,
+    } = args;
+    let name = name.as_str();
+    let output = output.as_deref();
+    let create_migration = migration || all;
+    let create_seeder = seeder || all;
+    let create_factory = factory || all;
     let mut config = TideConfig::load_or_default(config_path)?;
 
     if create_migration {
@@ -123,9 +82,8 @@ async fn make_model(
         print_info(&format!("Generating model: {}", name));
     }
 
-    // Clone fields for migration generation
     let fields_for_migration = prepare_model_migration_fields(
-        fields.clone(),
+        fields.as_deref(),
         relations.as_deref(),
         translatable.as_deref(),
         attachments_single.as_deref(),
@@ -199,7 +157,7 @@ async fn make_model(
                 &migration_name,
                 Some(table_name),
                 None,
-                fields_for_migration,
+                fields_for_migration.as_deref(),
                 timestamps,
                 soft_deletes,
             )?,
@@ -237,12 +195,12 @@ async fn make_model(
 }
 
 /// Generate a new migration
-async fn make_migration(
+fn make_migration(
     config_path: &str,
     name: &str,
     create: Option<String>,
     table: Option<String>,
-    fields: Option<String>,
+    fields: Option<&str>,
     output: Option<&str>,
     verbose: bool,
 ) -> Result<(), String> {
@@ -262,7 +220,7 @@ async fn make_migration(
 }
 
 /// Generate a new seeder
-async fn make_seeder(
+fn make_seeder(
     config_path: &str,
     name: &str,
     model: Option<String>,
@@ -286,7 +244,7 @@ async fn make_seeder(
 }
 
 /// Generate a new factory
-async fn make_factory(
+fn make_factory(
     config_path: &str,
     name: &str,
     model: Option<String>,
@@ -353,7 +311,7 @@ fn with_listed_modifiers(fields: &str, lists: &[(&str, Option<&str>)]) -> String
 }
 
 fn prepare_model_migration_fields(
-    fields: Option<String>,
+    fields: Option<&str>,
     relations: Option<&str>,
     translatable: Option<&str>,
     attachments_single: Option<&str>,
@@ -361,7 +319,6 @@ fn prepare_model_migration_fields(
     primary_key_type: &str,
 ) -> Result<Option<String>, String> {
     let mut field_defs: Vec<String> = fields
-        .as_deref()
         .map(|value| {
             split_definitions(value, ',')
                 .into_iter()
@@ -439,3 +396,106 @@ fn prepare_model_migration_fields(
 #[cfg(test)]
 #[path = "../../tests/unit/commands_make_tests.rs"]
 mod tests;
+
+/// The arguments of `tideorm make model`.
+#[derive(clap::Args)]
+pub struct ModelArgs {
+    /// Model name (e.g., User, BlogPost)
+    pub name: String,
+
+    /// Table name (defaults to snake_case plural of model name)
+    #[arg(short, long)]
+    pub table: Option<String>,
+
+    /// Fields (format: name:type[:modifiers...], comma-separated)
+    /// Types: string, text, i32, i64, f32, f64, bool, datetime, date, time, uuid, json, jsonb, decimal, bytes, int_array, bigint_array, text_array, bool_array, float_array, json_array
+    /// Modifiers: nullable, unique, indexed, primary_key, auto_increment, default=value
+    /// Example: --fields="name:string,email:string:unique,age:i32:nullable"
+    #[arg(short, long)]
+    pub fields: Option<String>,
+
+    /// Relations (format: name:type:Model[:foreign_key], comma-separated)
+    /// Types: belongs_to, has_one, has_many
+    /// Relations are defined as struct fields with proper TideORM types (HasOne, HasMany, BelongsTo)
+    /// Example: --relations="posts:has_many:Post,company:belongs_to:Company:company_id"
+    #[arg(short, long)]
+    pub relations: Option<String>,
+
+    /// Translatable fields (comma-separated field names)
+    /// Example: --translatable="title,description,content"
+    #[arg(long, alias = "trans")]
+    pub translatable: Option<String>,
+
+    /// Single attachment fields (comma-separated field names)
+    /// Example: --attachments-single="avatar,thumbnail"
+    #[arg(long, alias = "attach-single")]
+    pub attachments_single: Option<String>,
+
+    /// Multiple attachment fields (comma-separated field names)
+    /// Example: --attachments-multi="photos,documents"
+    #[arg(long, alias = "attach-multi")]
+    pub attachments_multi: Option<String>,
+
+    /// Indexed fields (comma-separated field names)
+    /// Example: --indexed="email,username"
+    #[arg(long, alias = "idx")]
+    pub indexed: Option<String>,
+
+    /// Unique fields (comma-separated field names)
+    /// Example: --unique="email,username"
+    #[arg(long, alias = "uniq")]
+    pub unique: Option<String>,
+
+    /// Nullable fields (comma-separated field names)
+    /// Example: --nullable="bio,avatar_url"
+    #[arg(long, alias = "null")]
+    pub nullable: Option<String>,
+
+    /// Enable soft deletes - defaults to `[model] soft_deletes` in tideorm.toml (false)
+    #[arg(
+        long,
+        alias = "soft-delete",
+        action = clap::ArgAction::Set,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    pub soft_deletes: Option<bool>,
+
+    /// Enable timestamps (created_at, updated_at) - defaults to `[model] timestamps` in tideorm.toml (true); pass --timestamps=false to disable
+    #[arg(
+        long,
+        action = clap::ArgAction::Set,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    pub timestamps: Option<bool>,
+
+    /// Enable tokenization - defaults to `[model] tokenize` in tideorm.toml (false)
+    #[arg(
+        long,
+        action = clap::ArgAction::Set,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    pub tokenize: Option<bool>,
+
+    /// Output directory for the model file (defaults to [paths] models)
+    #[arg(short, long)]
+    pub output: Option<String>,
+
+    /// Also generate a migration for this model
+    #[arg(long)]
+    pub migration: bool,
+
+    /// Also generate a seeder for this model
+    #[arg(long)]
+    pub seeder: bool,
+
+    /// Also generate a factory for this model
+    #[arg(long)]
+    pub factory: bool,
+
+    /// Generate all (migration + seeder + factory)
+    #[arg(short, long)]
+    pub all: bool,
+}

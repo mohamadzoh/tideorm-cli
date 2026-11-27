@@ -314,7 +314,7 @@ impl ModelGenerator<'_> {
         // Custom finder methods for unique fields
         for field in self.generated_fields() {
             if field.unique || self.unique.contains(&field.name) {
-                let rust_type = self.finder_param_type(&field);
+                let rust_type = Self::finder_param_type(&field);
                 let param = escape_ident(&field.name);
                 impl_lines.push(format!(
                     r#"    /// Find by {}
@@ -330,7 +330,7 @@ impl ModelGenerator<'_> {
         impl_lines
     }
 
-    fn finder_param_type(&self, field: &FieldDefinition) -> String {
+    fn finder_param_type(field: &FieldDefinition) -> String {
         match field.field_type.to_lowercase().as_str() {
             "string" | "varchar" | "text" => "&str".to_string(),
             _ => field.base_rust_type(),

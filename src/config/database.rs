@@ -96,7 +96,7 @@ impl DatabaseConfig {
     pub fn try_connection_url(&self) -> Result<String, String> {
         if let Some(url) = &self.url {
             // Replace environment variables in URL
-            return Ok(self.expand_env_vars(url));
+            return Ok(expand_env_vars(url));
         }
 
         if self.driver_name() == "sqlite" {
@@ -115,7 +115,7 @@ impl DatabaseConfig {
     /// A connection URL is what the connection opens, so its file wins over `sqlite_path`:
     /// creating, inspecting or dropping any other file would act on the wrong database.
     pub fn sqlite_file(&self) -> Option<String> {
-        let url = self.url.as_deref().map(|url| self.expand_env_vars(url));
+        let url = self.url.as_deref().map(expand_env_vars);
         match url.as_deref().and_then(sqlite_url_target) {
             Some(Ok(SqliteTarget::File(path))) => Some(path),
             // `load` refuses a URL the driver cannot read; acting on no file is safe.
@@ -154,11 +154,6 @@ impl DatabaseConfig {
             self.port.or(default_port),
             database.or(self.database.as_deref()).unwrap_or("tideorm"),
         )
-    }
-
-    /// Expand environment variables in a string
-    fn expand_env_vars(&self, s: &str) -> String {
-        expand_env_vars_with_sources(s, &HashMap::new())
     }
 
     pub(super) fn resolve_with_env(
@@ -307,6 +302,11 @@ impl DatabaseConfig {
 
 /// The error for a URL its driver cannot read. The URL is left out: it may hold
 /// a password.
+/// `s` with its environment variables expanded from the process environment.
+fn expand_env_vars(s: &str) -> String {
+    expand_env_vars_with_sources(s, &HashMap::new())
+}
+
 fn invalid_url(driver: &str, error: impl std::fmt::Display) -> String {
     format!("The database URL is not a valid {driver} URL: {error}")
 }

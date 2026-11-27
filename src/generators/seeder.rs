@@ -42,10 +42,7 @@ impl<'a> SeederGenerator<'a> {
     /// This only moves the generated file: the model import is still derived from
     /// `[paths] models`, so relocating a seeder does not break it.
     pub fn output_dir(mut self, dir: Option<&str>) -> Self {
-        self.output_dir = dir
-            .map(str::trim)
-            .filter(|dir| !dir.is_empty())
-            .map(ToOwned::to_owned);
+        self.output_dir = super::custom_dir(dir);
         self
     }
 
@@ -97,7 +94,7 @@ impl<'a> SeederGenerator<'a> {
         let content = if let Some(model_name) = model {
             self.generate_model_seeder(&seeder_name, &model_name, count, fields)
         } else {
-            self.generate_basic_seeder(&seeder_name)
+            Self::generate_basic_seeder(&seeder_name)
         };
 
         ensure_writable(&file_path)?;
@@ -215,7 +212,7 @@ impl Seed for {seeder_name} {{
     }
 
     /// Generate a basic seeder
-    fn generate_basic_seeder(&self, seeder_name: &str) -> String {
+    fn generate_basic_seeder(seeder_name: &str) -> String {
         format!(
             r#"//! {} Seeder
 //!

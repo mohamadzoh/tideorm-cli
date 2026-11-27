@@ -11,96 +11,31 @@ fn toml_string(value: &str) -> String {
 
 pub(super) fn generate_tideorm_toml(options: &InitOptions) -> String {
     let env_file = toml_string(&options.env_file_name);
-    match &options.database {
-        DatabaseInit::Sqlite { path } => format!(
-            r#"# TideORM Configuration File
-# This file configures the TideORM CLI and runtime behavior.
-
-[project]
-name = "my-tideorm-project"
-environment = "${{TIDEORM_ENV}}"
-env_file = {env_file}
-
-[database]
-driver = "sqlite"
-sqlite_path = {path}
-url = "${{DATABASE_URL}}"
-
-[paths]
-models = "src/models"
-migrations = "src/migrations"
-seeders = "src/seeders"
-factories = "src/factories"
-
-[migration]
-table = "_migrations"
-timestamps = true
-
-[model]
-timestamps = true
-soft_deletes = false
-tokenize = false
-primary_key = "id"
-primary_key_type = "i64"
-"#,
-            env_file = env_file,
-            path = toml_string(path)
-        ),
+    let driver = options.database.driver();
+    let connection = match &options.database {
+        DatabaseInit::Sqlite { path } => format!("sqlite_path = {}", toml_string(path)),
         DatabaseInit::Postgres {
             host,
             port,
             database,
             username,
             ..
-        } => format!(
-            r#"# TideORM Configuration File
-# This file configures the TideORM CLI and runtime behavior.
-
-[project]
-name = "my-tideorm-project"
-environment = "${{TIDEORM_ENV}}"
-env_file = {env_file}
-
-[database]
-driver = "postgres"
-host = {host}
-port = {port}
-database = {database}
-username = {username}
-password = ""
-url = "${{DATABASE_URL}}"
-
-[paths]
-models = "src/models"
-migrations = "src/migrations"
-seeders = "src/seeders"
-factories = "src/factories"
-
-[migration]
-table = "_migrations"
-timestamps = true
-
-[model]
-timestamps = true
-soft_deletes = false
-tokenize = false
-primary_key = "id"
-primary_key_type = "i64"
-"#,
-            env_file = env_file,
-            host = toml_string(host),
-            port = port,
-            database = toml_string(database),
-            username = toml_string(username)
-        ),
-        DatabaseInit::MySql {
+        }
+        | DatabaseInit::MySql {
             host,
             port,
             database,
             username,
             ..
         } => format!(
-            r#"# TideORM Configuration File
+            "host = {}\nport = {port}\ndatabase = {}\nusername = {}\npassword = \"\"",
+            toml_string(host),
+            toml_string(database),
+            toml_string(username)
+        ),
+    };
+    format!(
+        r#"# TideORM Configuration File
 # This file configures the TideORM CLI and runtime behavior.
 
 [project]
@@ -109,12 +44,8 @@ environment = "${{TIDEORM_ENV}}"
 env_file = {env_file}
 
 [database]
-driver = "mysql"
-host = {host}
-port = {port}
-database = {database}
-username = {username}
-password = ""
+driver = "{driver}"
+{connection}
 url = "${{DATABASE_URL}}"
 
 [paths]
@@ -133,14 +64,8 @@ soft_deletes = false
 tokenize = false
 primary_key = "id"
 primary_key_type = "i64"
-"#,
-            env_file = env_file,
-            host = toml_string(host),
-            port = port,
-            database = toml_string(database),
-            username = toml_string(username)
-        ),
-    }
+"#
+    )
 }
 
 /// Contents of the scaffolded `.gitignore`.

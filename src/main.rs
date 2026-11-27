@@ -286,106 +286,7 @@ enum MigrateCommands {
 enum MakeCommands {
     /// Generate a new model
     #[command(name = "model")]
-    Model {
-        /// Model name (e.g., User, BlogPost)
-        name: String,
-
-        /// Table name (defaults to snake_case plural of model name)
-        #[arg(short, long)]
-        table: Option<String>,
-
-        /// Fields (format: name:type[:modifiers...], comma-separated)
-        /// Types: string, text, i32, i64, f32, f64, bool, datetime, date, time, uuid, json, jsonb, decimal, bytes, int_array, bigint_array, text_array, bool_array, float_array, json_array
-        /// Modifiers: nullable, unique, indexed, primary_key, auto_increment, default=value
-        /// Example: --fields="name:string,email:string:unique,age:i32:nullable"
-        #[arg(short, long)]
-        fields: Option<String>,
-
-        /// Relations (format: name:type:Model[:foreign_key], comma-separated)
-        /// Types: belongs_to, has_one, has_many
-        /// Relations are defined as struct fields with proper TideORM types (HasOne, HasMany, BelongsTo)
-        /// Example: --relations="posts:has_many:Post,company:belongs_to:Company:company_id"
-        #[arg(short, long)]
-        relations: Option<String>,
-
-        /// Translatable fields (comma-separated field names)
-        /// Example: --translatable="title,description,content"
-        #[arg(long, alias = "trans")]
-        translatable: Option<String>,
-
-        /// Single attachment fields (comma-separated field names)
-        /// Example: --attachments-single="avatar,thumbnail"
-        #[arg(long, alias = "attach-single")]
-        attachments_single: Option<String>,
-
-        /// Multiple attachment fields (comma-separated field names)
-        /// Example: --attachments-multi="photos,documents"
-        #[arg(long, alias = "attach-multi")]
-        attachments_multi: Option<String>,
-
-        /// Indexed fields (comma-separated field names)
-        /// Example: --indexed="email,username"
-        #[arg(long, alias = "idx")]
-        indexed: Option<String>,
-
-        /// Unique fields (comma-separated field names)
-        /// Example: --unique="email,username"
-        #[arg(long, alias = "uniq")]
-        unique: Option<String>,
-
-        /// Nullable fields (comma-separated field names)
-        /// Example: --nullable="bio,avatar_url"
-        #[arg(long, alias = "null")]
-        nullable: Option<String>,
-
-        /// Enable soft deletes - defaults to `[model] soft_deletes` in tideorm.toml (false)
-        #[arg(
-            long,
-            alias = "soft-delete",
-            action = clap::ArgAction::Set,
-            num_args = 0..=1,
-            default_missing_value = "true"
-        )]
-        soft_deletes: Option<bool>,
-
-        /// Enable timestamps (created_at, updated_at) - defaults to `[model] timestamps` in tideorm.toml (true); pass --timestamps=false to disable
-        #[arg(
-            long,
-            action = clap::ArgAction::Set,
-            num_args = 0..=1,
-            default_missing_value = "true"
-        )]
-        timestamps: Option<bool>,
-
-        /// Enable tokenization - defaults to `[model] tokenize` in tideorm.toml (false)
-        #[arg(
-            long,
-            action = clap::ArgAction::Set,
-            num_args = 0..=1,
-            default_missing_value = "true"
-        )]
-        tokenize: Option<bool>,
-
-        /// Output directory for the model file (defaults to [paths] models)
-        #[arg(short, long)]
-        output: Option<String>,
-
-        /// Also generate a migration for this model
-        #[arg(long)]
-        migration: bool,
-
-        /// Also generate a seeder for this model
-        #[arg(long)]
-        seeder: bool,
-
-        /// Also generate a factory for this model
-        #[arg(long)]
-        factory: bool,
-
-        /// Generate all (migration + seeder + factory)
-        #[arg(short, long)]
-        all: bool,
-    },
+    Model(commands::make::ModelArgs),
 
     /// Generate a new migration
     #[command(name = "migration")]
@@ -546,15 +447,15 @@ async fn run() {
         // what both the crate documentation and the command help advertise.
         Commands::Migrate { command } => match command {
             Some(cmd) => commands::migrate::handle_subcommand(&cli.config, cmd, cli.verbose).await,
-            None => commands::migrate::run(&cli.config, false, false, None).await,
+            None => commands::migrate::run(&cli.config, false, false, None),
         },
-        Commands::Make(cmd) => commands::make::handle(&cli.config, cmd, cli.verbose).await,
+        Commands::Make(cmd) => commands::make::handle(&cli.config, cmd, cli.verbose),
         Commands::Db(cmd) => commands::db::handle(&cli.config, cmd, cli.verbose).await,
         Commands::Init { name, database } => {
             commands::init::run(&name, &database, cli.verbose).await
         }
-        Commands::Config => commands::config::show(&cli.config, cli.verbose).await,
-        Commands::Models => commands::models::list(&cli.config, cli.verbose).await,
+        Commands::Config => commands::config::show(&cli.config, cli.verbose),
+        Commands::Models => commands::models::list(&cli.config, cli.verbose),
         Commands::Analyze { offline } => {
             commands::analyze::run(&cli.config, offline, cli.verbose).await
         }

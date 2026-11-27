@@ -1,10 +1,11 @@
 //! Environment variables in `tideorm.toml`: the env file, `${VAR}` placeholders and
 //! `TIDEORM_ENV`.
 
+use colored::Colorize;
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// A `${VAR}` or `$VAR` placeholder; the first or the second group names the variable.
 static PLACEHOLDER: LazyLock<Regex> =
@@ -55,16 +56,14 @@ pub(super) fn expand_env_vars_with_sources(
     s: &str,
     env_values: &HashMap<String, String>,
 ) -> String {
-    let mut result = s.to_string();
-
-    for cap in PLACEHOLDER.captures_iter(s) {
-        let var_name = cap.get(1).or_else(|| cap.get(2)).unwrap().as_str();
-        if let Some(value) = lookup_env(var_name, env_values) {
-            result = result.replace(cap.get(0).unwrap().as_str(), &value);
-        }
-    }
-
-    result
+    // One pass: a value goes in as it is, and `$DB` leaves `$DB_NAME` alone.
+    PLACEHOLDER
+        .replace_all(s, |captures: &regex::Captures<'_>| {
+            let name = captures.get(1).or_else(|| captures.get(2));
+            name.and_then(|name| lookup_env(name.as_str(), env_values))
+                .unwrap_or_else(|| captures[0].to_string())
+        })
+        .into_owned()
 }
 
 pub(super) fn lookup_env(name: &str, env_values: &HashMap<String, String>) -> Option<String> {
@@ -74,13 +73,31 @@ pub(super) fn lookup_env(name: &str, env_values: &HashMap<String, String>) -> Op
 }
 
 /// Which of the places [`lookup_env`] reads gave `name`'s value, and whether
-/// the process environment hides a different value in the env file.
+/// the process environment hides a different value in the env file, which it
+/// also says on stderr: a variable left exported in the shell would otherwise
+/// win over the project's env file without a word.
 pub(super) fn env_source(name: &str, env_values: &HashMap<String, String>) -> Option<String> {
     let file = env_values.get(name);
     match std::env::var(name) {
-        Ok(value) if file.is_some_and(|file| *file != value) => Some(format!(
-            "{name} in the process environment, which overrides the env file's {name}"
-        )),
+        Ok(value) if file.is_some_and(|file| *file != value) => {
+            // A command that runs another (`db fresh` runs the migrations) loads the
+            // configuration again, which would repeat the warning.
+            static WARNED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+            if WARNED
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(name.to_owned())
+            {
+                eprintln!(
+                    "{} {name} is set in the process environment and overrides the env file's \
+                     {name}; unset it to use the env file",
+                    "⚠".yellow()
+                );
+            }
+            Some(format!(
+                "{name} in the process environment, which overrides the env file's {name}"
+            ))
+        }
         Ok(_) => Some(format!("{name} in the process environment")),
         Err(_) => file.map(|_| format!("{name} in the env file")),
     }

@@ -326,7 +326,7 @@ fn fields_without_a_migration_target_are_rejected_before_creating_output() {
             "change_users",
             None,
             None,
-            Some("name:string".to_string()),
+            Some("name:string"),
             false,
             false,
         )
@@ -380,7 +380,7 @@ fn test_migrations_without_timestamps_keep_the_order_they_were_made_in() {
             "add_age_to_users",
             None,
             Some("users".to_string()),
-            Some("age:i32".to_string()),
+            Some("age:i32"),
             false,
             false,
         )

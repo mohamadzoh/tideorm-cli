@@ -1,6 +1,54 @@
 # TideORM CLI
 
-A comprehensive command-line interface for TideORM - A powerful Rust ORM.
+**From an empty folder to a migrated, seeded [TideORM](https://github.com/mohamadzoh/tideorm) project in four commands.** The `tideorm` command scaffolds the project, writes models, migrations, seeders and factories from one line, runs them against PostgreSQL, MySQL, MariaDB or SQLite, and reads your code for missing indexes and query mistakes.
+
+- **`tideorm init`**: a new project for your database, with its config, migration runner and seeders
+- **`tideorm make model User --fields=.. --relations=.. --all`**: the model with its migration, seeder and factory
+- **`tideorm migrate`**: run, roll back, refresh or preview (`--pretend`) migrations
+- **`tideorm db seed`**, **`db fresh`**, **`db wipe`**: seed, rebuild or empty the database, guarded in production
+- **`tideorm analyze`**: missing indexes, slow query patterns and common mistakes, read from your code
+- **`tideorm schema`**, **`tideorm models`**: what the database and the project hold
+
+A real session, on SQLite so no server is needed:
+
+```console
+$ tideorm init blog --database=sqlite
+Initializing TideORM project...
+✓ Created directory: blog
+✓ Created .env
+✓ Created tideorm.toml
+✓ Created directory structure
+✓ Created .gitignore
+✓ Created Cargo.toml
+✓ Created src/lib.rs
+✓ Created src/main.rs
+✓ Created src/bin/blog-seed.rs
+✓ Created src/bin/blog-migrate.rs
+✓ Created src/config.rs
+✓ Created DatabaseSeeder
+✓ Created SQLite database 'database.db'
+✓ TideORM project initialized successfully!
+
+$ cd blog
+$ tideorm make model Post --fields="title:string,body:text,published:bool" --timestamps --all
+✓ Created model: src/models/post.rs
+✓ Created migration: src/migrations/20261127173335372_create_posts_table.rs
+✓ Created seeder: src/seeders/post_seeder.rs
+✓ Created factory: src/factories/post_factory.rs
+
+$ tideorm migrate run
+Running migrations...
+  Migrating: 20261127173335372_create_posts_table... DONE
+✓ Ran 1 migration(s) successfully
+
+$ tideorm db seed
+Running seeders:
+Seeding posts...
+Seeded 10 post(s)
+  ran      database_seeder
+  ran      post_seeder
+✓ Seeding complete
+```
 
 ## Installation
 
@@ -708,6 +756,11 @@ Create a `.env` file:
 ```env
 DATABASE_PASSWORD=secret
 ```
+
+A variable set in the process environment wins over the `.env` file's. When the two differ for
+the connection URL (`DATABASE_URL`, or the variable `url` names), every command says so on stderr,
+so a `DATABASE_URL` left exported in the shell does not quietly point the project at another
+database.
 
 ## License
 

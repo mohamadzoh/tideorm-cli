@@ -23,7 +23,7 @@ use templates::{
 ///
 /// Single source of truth: the template and its test both read this, so they cannot drift
 /// apart. Bump it alongside a `tideorm` release.
-const SCAFFOLD_TIDEORM_VERSION: &str = "0.18.2";
+const SCAFFOLD_TIDEORM_VERSION: &str = "0.19.0";
 
 /// Initialize a new TideORM project
 pub async fn run(name: &str, database: &str, verbose: bool) -> Result<(), String> {
@@ -75,7 +75,7 @@ pub async fn run(name: &str, database: &str, verbose: bool) -> Result<(), String
     }
 
     if should_write_project_config && init_options.run_migrations_now {
-        crate::commands::migrate::run("tideorm.toml", false, true, None).await?;
+        crate::commands::migrate::run("tideorm.toml", false, true, None)?;
     }
 
     println!("{}", "─".repeat(50));
